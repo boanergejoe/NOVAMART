@@ -125,7 +125,7 @@ export class ProductsService implements OnModuleInit {
       this.prisma.product.count(),
       this.prisma.product.count({ where: { featured: true } }),
       this.prisma.category.count(),
-      this.prisma.product.findMany({ include: { category: true, store: true }, orderBy: { createdAt: 'desc' }, take: 20 }),
+      this.prisma.product.findMany({ include: { category: true, store: true }, orderBy: { createdAt: 'desc' } }),
     ]);
     return {
       productCount,
@@ -135,7 +135,7 @@ export class ProductsService implements OnModuleInit {
     };
   }
 
-  private toDto(
+  public toDto(
     row: {
       id: string;
       name: string;
@@ -167,3 +167,4 @@ export class ProductsService implements OnModuleInit {
     };
   }
 }
+

@@ -46,7 +46,7 @@ export function SiteFooter() {
       <div className="footer-inner">
         <div className="footer-brand">
           <Link className="brand" href="/" aria-label="NOVAMART home">
-            <Image src="/novamart.logo.png" alt="NOVAMART" width={160} height={107} />
+            <Image src="/novamart-logo-clear.png" alt="NOVAMART" width={900} height={311} />
           </Link>
           <p>Smarter Commerce. A Better Tomorrow.</p>
           <span className="footer-tagline">Shop • Sell • Grow • Global</span>

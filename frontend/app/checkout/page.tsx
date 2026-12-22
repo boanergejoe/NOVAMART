@@ -8,6 +8,8 @@ import { useStore } from "@/components/store-provider";
 import { formatMoney, paymentMethodLabels } from "@/lib/format";
 import type { PaymentMethod, ShippingAddress } from "@/lib/types";
 
+const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
 const paymentOptions: Array<{ id: PaymentMethod; icon: string; description: string }> = [
   { id: "mtn-momo", icon: "◉", description: "Pay from your MTN Mobile Money wallet." },
   { id: "airtel-money", icon: "◎", description: "Pay from your Airtel Money wallet." },
@@ -45,10 +47,26 @@ export default function CheckoutPage() {
       setError("Please confirm you have reviewed your order before placing it.");
       return;
     }
+    const liveItems = cartLines
+      .filter((line) => !/^\d+$/.test(line.productId) && !line.productId.startsWith("digital-") && !line.productId.startsWith("service-"))
+      .map((line) => ({ productId: line.productId, quantity: line.quantity }));
     const order = placeOrder({ address, paymentMethod, delivery });
     if (!order) {
       setError("Your basket is empty. Add items before placing an order.");
       return;
+    }
+    if (liveItems.length > 0) {
+      void fetch(`${apiUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerName: address.fullName,
+          customerEmail: address.email,
+          paymentMethod,
+          delivery,
+          items: liveItems,
+        }),
+      }).catch(() => undefined);
     }
     setError("");
     router.push("/orders");
@@ -129,7 +147,7 @@ export default function CheckoutPage() {
             {error ? <p className="checkout-error" role="alert">{error}</p> : null}
             <button className="btn-primary full" type="submit">Place order request</button>
             <Link className="btn-secondary full" href="/cart">Back to basket</Link>
-            <p className="summary-note">Demo checkout: your order is saved locally and no payment is charged. Live verification requires provider credentials and server-side integration.</p>
+            <p className="summary-note">Your order is saved locally and synced to the live admin dashboard for catalog items. No payment is charged; live provider verification requires payment credentials.</p>
           </div>
         </aside>
       </form>
