@@ -1,16 +1,23 @@
-import { Controller, Get } from '@nestjs/common';
+﻿import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 @ApiTags('categories')
 @Controller('api/categories')
 export class CategoriesController {
+  constructor(private readonly prisma: PrismaService) {}
+
   @Get()
-  findAll() {
-    return [
-      { id: '1', name: 'Phones & Tablets', productCount: 248 },
-      { id: '2', name: 'Computers', productCount: 196 },
-      { id: '3', name: 'Fashion', productCount: 1200 },
-      { id: '4', name: 'Home & Living', productCount: 824 },
-    ];
+  async findAll() {
+    const rows = await this.prisma.category.findMany({
+      include: { _count: { select: { products: true } } },
+      orderBy: { name: 'asc' },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      productCount: row._count.products,
+    }));
   }
 }

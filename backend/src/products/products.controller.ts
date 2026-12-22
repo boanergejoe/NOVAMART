@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+﻿import { Controller, Get, NotFoundException, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ProductsService } from './products.service.js';
 
@@ -17,7 +17,9 @@ export class ProductsController {
 
   @Get(':id')
   @ApiParam({ name: 'id' })
-  findOne(@Param('id') id: string) {
-    return this.products.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const product = await this.products.findOne(id);
+    if (!product) throw new NotFoundException('Product not found.');
+    return product;
   }
 }

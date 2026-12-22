@@ -2,6 +2,18 @@
 
 Responsive Next.js storefront and NestJS commerce API.
 
+## Webapp coverage
+
+The frontend now includes the customer-facing commerce shell:
+
+- Discovery: landing page, category hub, catalog search/filter/sort, deals and product detail.
+- Decision support: wishlist, side-by-side comparison, and the NOVA assistant with an explicit cart-approval step. NOVA never pays, refunds or transfers money.
+- Checkout preview: basket, delivery details, payment-method selection (MTN MoMo, Airtel Money, Visa/Mastercard, bank transfer), order confirmation and order tracking.
+- Marketplaces: digital products, professional services, social/live commerce previews, and a seller hub.
+- Account and trust: demo sign-in, account preferences, admin portal entry point, payment/security guardrails, loading/error/404 states and responsive navigation.
+
+Cart, wishlist, orders and demo profile are stored in the browser. No payment is charged and no raw card details or CVV are collected. Live payments, real authentication, seller APIs, digital delivery, scheduling, logistics, streaming, AI provider calls and admin operations still require their backend services and provider credentials.
+
 ## Start infrastructure
 
 ```powershell
