@@ -7,6 +7,7 @@ import { CategoriesModule } from './categories/categories.module.js';
 import { HealthModule } from './health/health.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
@@ -33,6 +34,7 @@ const observeImports =
     HealthModule,
     AdminModule,
     OrdersModule,
+    UploadsModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }]),
   ],
   controllers: [AppController],

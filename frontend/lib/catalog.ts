@@ -292,7 +292,11 @@ function normalizeApiProduct(raw: Record<string, unknown>, index: number): Produ
     reviewCount: typeof raw.reviewCount === "number" ? raw.reviewCount : 0,
     category: typeof raw.category === "string" ? raw.category : "Other",
     imageUrl:
-      typeof raw.imageUrl === "string" ? raw.imageUrl : demoProducts[index % demoProducts.length].imageUrl,
+      typeof raw.imageUrl === "string"
+        ? raw.imageUrl.startsWith("/uploads/")
+          ? `${apiUrl}${raw.imageUrl}`
+          : raw.imageUrl
+        : demoProducts[index % demoProducts.length].imageUrl,
     featured: Boolean(raw.featured),
     stock: typeof raw.stock === "number" ? raw.stock : 10,
     seller: typeof raw.seller === "string" ? raw.seller : "Marketplace seller",

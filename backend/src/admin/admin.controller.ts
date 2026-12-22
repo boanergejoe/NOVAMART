@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { ProductsService } from '../products/products.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AdminAuthGuard } from './admin-auth.guard.js';
+import { UploadsService } from '../uploads/uploads.service.js';
 
 type ProductBody = {
   name?: unknown; description?: unknown; price?: unknown; compareAt?: unknown;
@@ -33,6 +34,7 @@ export class AdminController {
   constructor(
     private readonly products: ProductsService,
     private readonly prisma: PrismaService,
+    private readonly uploads: UploadsService,
   ) {}
 
   @Get('overview')
@@ -240,13 +242,18 @@ export class AdminController {
       data.categoryId = category.id;
     }
     const product = await this.prisma.product.update({ where: { id }, data, include: { category: true, store: true } });
+    if (data.imageUrl && data.imageUrl !== existing.imageUrl) {
+      await this.uploads.remove(existing.imageUrl);
+    }
     return this.products.toDto(product, 0);
   }
 
   @Delete('products/:id')
   async deleteProduct(@Param('id') id: string) {
+    const existing = await this.prisma.product.findUnique({ where: { id } });
     await this.prisma.orderItem.deleteMany({ where: { productId: id } }).catch(() => undefined);
     await this.prisma.product.delete({ where: { id } });
+    if (existing?.imageUrl) await this.uploads.remove(existing.imageUrl);
     return { success: true };
   }
 }

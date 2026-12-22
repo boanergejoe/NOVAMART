@@ -24,6 +24,13 @@ type Overview = {
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 const emptyForm = { name: "", description: "", price: "", compareAt: "", stock: "", imageUrl: "", category: "", seller: "NovaMart Official", featured: false };
+const maxUploadBytes = 5 * 1024 * 1024;
+const allowedImageTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+
+function absoluteImage(url?: string) {
+  if (!url) return "";
+  return url.startsWith("/uploads/") ? `${apiUrl}${url}` : url;
+}
 const statuses = ["PENDING", "PAID", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED", "REFUNDED"];
 
 function money(n: number) { return `RWF ${Math.round(n).toLocaleString("en-US")}`; }
@@ -83,6 +90,10 @@ export default function AdminPage() {
   const [submitting, setSubmitting] = useState(false);
   const [busy, setBusy] = useState("");
   const [form, setForm] = useState(emptyForm);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [imageMode, setImageMode] = useState<"upload" | "url">("upload");
+  const [uploading, setUploading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tab, setTab] = useState<"overview" | "products" | "orders">("overview");
   const [orderFilter, setOrderFilter] = useState("ALL");
@@ -130,20 +141,66 @@ export default function AdminPage() {
     setAdmin(null); setOverview(null); setAllOrders([]);
   }
 
+  function clearImage() {
+    setImageFile(null);
+    setImagePreview((current) => { if (current.startsWith("blob:")) URL.revokeObjectURL(current); return ""; });
+  }
+
+  function selectImage(file?: File | null) {
+    clearImage();
+    if (!file) return;
+    if (!allowedImageTypes.includes(file.type)) {
+      setError("Please choose a PNG, JPG, WEBP or GIF image.");
+      return;
+    }
+    if (file.size > maxUploadBytes) {
+      setError("Image must be 5 MB or smaller.");
+      return;
+    }
+    setError("");
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setForm((current) => ({ ...current, imageUrl: "" }));
+  }
+
   function startEdit(p: Product) {
+    clearImage();
     setEditingId(p.id);
     setForm({ name: p.name, description: p.description ?? "", price: String(p.price), compareAt: p.compareAt ? String(p.compareAt) : "", stock: String(p.stock ?? 0), imageUrl: p.imageUrl ?? "", category: p.category, seller: p.seller ?? "NovaMart Official", featured: p.featured });
+    setImagePreview(absoluteImage(p.imageUrl));
+    setImageMode(p.imageUrl?.startsWith("/uploads/") || !p.imageUrl ? "upload" : "url");
     setTab("products");
     setNotice(""); setError("");
   }
-  function resetForm() { setEditingId(null); setForm(emptyForm); }
+  function resetForm() {
+    clearImage();
+    setEditingId(null);
+    setForm(emptyForm);
+    setImageMode("upload");
+  }
 
   async function refreshAll() { await Promise.all([loadOverview(), loadOrders()]); }
+
+  async function uploadImage(file: File) {
+    const data = new FormData();
+    data.append("file", file);
+    const r = await fetch(`${apiUrl}/api/admin/uploads/image`, { method: "POST", credentials: "include", body: data });
+    const result = (await r.json().catch(() => ({}))) as { url?: string; message?: string };
+    if (!r.ok || !result.url) throw new Error(result.message ?? "Could not upload the image.");
+    return result.url;
+  }
 
   async function saveProduct(e: FormEvent) {
     e.preventDefault(); setBusy("save"); setError(""); setNotice("");
     try {
-      const payload = { ...form, price: Number(form.price), compareAt: form.compareAt === "" ? null : Number(form.compareAt), stock: Number(form.stock || 0) };
+      let imageUrl = form.imageUrl.trim();
+      if (imageFile) {
+        setUploading(true);
+        imageUrl = await uploadImage(imageFile);
+        setUploading(false);
+      }
+      if (!imageUrl) throw new Error("Upload an image or provide an image URL.");
+      const payload = { ...form, imageUrl, price: Number(form.price), compareAt: form.compareAt === "" ? null : Number(form.compareAt), stock: Number(form.stock || 0) };
       const url = editingId ? `${apiUrl}/api/admin/products/${editingId}` : `${apiUrl}/api/admin/products`;
       const r = await fetch(url, { method: editingId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify(payload) });
       const data = await r.json().catch(() => ({}));
@@ -151,7 +208,7 @@ export default function AdminPage() {
       setNotice(editingId ? "Product updated." : "Product created.");
       resetForm(); await refreshAll();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save product."); }
-    finally { setBusy(""); }
+    finally { setUploading(false); setBusy(""); }
   }
 
   async function deleteProduct(id: string) {
@@ -372,10 +429,45 @@ export default function AdminPage() {
                 <label>Compare-at (RWF)<input type="number" min="0" value={form.compareAt} onChange={(e) => setForm({ ...form, compareAt: e.target.value })} placeholder="Optional" /></label>
                 <label>Stock<input type="number" min="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} required /></label>
                 <label>Seller<input value={form.seller} onChange={(e) => setForm({ ...form, seller: e.target.value })} /></label>
-                <label className="full">Image URL<input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} required placeholder="https://..." /></label>
+                <div className="admin-image-field full">
+                  <div className="admin-image-head">
+                    <span className="admin-field-label">Product image</span>
+                    <div className="admin-mode-switch" role="group" aria-label="Image source">
+                      <button type="button" className={imageMode === "upload" ? "active" : ""} onClick={() => { clearImage(); setForm((current) => ({ ...current, imageUrl: "" })); setImageMode("upload"); }}>Upload file</button>
+                      <button type="button" className={imageMode === "url" ? "active" : ""} onClick={() => { clearImage(); setImageMode("url"); }}>Image URL</button>
+                    </div>
+                  </div>
+                  {imageMode === "upload" ? (
+                    <label
+                      className={`admin-dropzone ${imagePreview ? "has-image" : ""}`}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => { e.preventDefault(); selectImage(e.dataTransfer.files?.[0]); }}
+                    >
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => selectImage(e.target.files?.[0])} aria-label="Upload product image" />
+                      {imagePreview ? (
+                        <span className="admin-image-preview">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={imagePreview} alt="Selected product preview" />
+                        </span>
+                      ) : null}
+                      <span className="admin-dropzone-copy">
+                        <strong>{imageFile ? imageFile.name : "Choose an image or drag & drop"}</strong>
+                        <small>PNG, JPG, WEBP or GIF - max 5 MB</small>
+                      </span>
+                    </label>
+                  ) : (
+                    <input
+                      type="url"
+                      value={form.imageUrl}
+                      onChange={(e) => { setForm({ ...form, imageUrl: e.target.value }); setImagePreview(e.target.value); }}
+                      placeholder="https://example.com/product.jpg"
+                      aria-label="Product image URL"
+                    />
+                  )}
+                </div>
                 <label className="full">Description<textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required rows={3} /></label>
                 <label className="check"><input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} /> Featured product</label>
-                <div className="admin-form-actions"><button type="submit" className="admin-primary-btn" disabled={busy === "save"}>{busy === "save" ? "Saving..." : editingId ? "Update product" : "Create product"}</button></div>
+                <div className="admin-form-actions"><button type="submit" className="admin-primary-btn" disabled={busy === "save"}>{uploading ? "Uploading image..." : busy === "save" ? "Saving..." : editingId ? "Update product" : "Create product"}</button></div>
               </form>
             </section>
 
